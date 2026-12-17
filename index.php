@@ -352,7 +352,7 @@ if($q_all){
     <div class="sidebar" id="sidebar">
         <div class="sidebar-header">
             <div class="brand-logo-area" style="display: flex; align-items: center; gap: 10px;">
-                <img src="logo_telkom.png" alt="Logo Telkom" style="width: 28px; height: auto; object-fit: contain;">
+                <img src="logo_telkom.png" alt="Logo Telkom" style="width: 56px; height: auto; object-fit: contain;">
                 <div>
                     <h2 style="margin: 0; font-size: 14px; font-weight: 500; color: #cbd5e1;">TELKOM <span style="color: var(--telkom-red); font-weight: 700;">NMS</span></h2>
                     <small style="display: block; font-size: 10px; color: #94a3b8; font-weight: 400;">Witel Jambi / Bungo</small>
@@ -362,18 +362,18 @@ if($q_all){
         </div>
         <div class="sidebar-menu">
             <div class="menu-label">Navigasi Utama</div>
-            <a href="index.php" class="sidebar-link active">📊 Dashboard & Topologi</a>
-            <a href="redaman.php" class="sidebar-link">⚡ Test / Simulasi Redaman</a>
+            <a href="index.php" class="sidebar-link active">Dashboard & Topologi</a>
+            <a href="redaman.php" class="sidebar-link">Test / Simulasi Redaman</a>
             
             <?php if (isset($_SESSION['role']) && $_SESSION['role'] == 'admin'): ?>
-                <a href="tambah.php" class="sidebar-link">➕ Tambah / Import Data</a>
+                <a href="tambah.php" class="sidebar-link">Tambah / Import Data</a>
             <?php endif; ?>
             
-            <a href="export.php" class="sidebar-link">📥 Download Rekap Excel</a>
-            <button onclick="window.print()" class="sidebar-link">🖨️ Cetak / Print Halaman</button>
+            <a href="export.php" class="sidebar-link">Download Rekap Excel</a>
+            <button onclick="window.print()" class="sidebar-link">Cetak / Print Halaman</button>
             
             <div class="menu-label">Sistem</div>
-            <a href="logout.php" class="sidebar-link" style="color: #f87171;">🚪 Keluar Sesi</a>
+            <a href="logout.php" class="sidebar-link" style="color: #f87171;">Keluar Sesi</a>
         </div>
         <div class="sidebar-footer">
             <div class="user-info" style="font-size: 12px; color: #94a3b8; font-weight: 400;">
@@ -392,7 +392,7 @@ if($q_all){
                 </div>
             </div>
             <div class="nav-right">
-                <button class="theme-toggle-btn" onclick="toggleTheme()" id="themeToggleBtn">🌙 Mode Gelap</button>
+                <button class="theme-toggle-btn" onclick="toggleTheme()" id="themeToggleBtn">Mode Gelap</button>
                 <div style="font-size: 12px; color: var(--text-secondary); font-weight: 600; display: none; @media(min-width:640px){display:block;}">
                     PT Telkom Indonesia
                 </div>
@@ -498,7 +498,7 @@ if($q_all){
         const currentTheme = localStorage.getItem('theme') || 'light';
         if (currentTheme === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
-            document.getElementById('themeToggleBtn').innerHTML = '☀️ Mode Terang';
+            document.getElementById('themeToggleBtn').innerHTML = 'Mode Terang';
         }
 
         function toggleTheme() {
@@ -506,11 +506,11 @@ if($q_all){
             if (theme === 'dark') {
                 document.documentElement.setAttribute('data-theme', 'light');
                 localStorage.setItem('theme', 'light');
-                document.getElementById('themeToggleBtn').innerHTML = '🌙 Mode Gelap';
+                document.getElementById('themeToggleBtn').innerHTML = 'Mode Gelap';
             } else {
                 document.documentElement.setAttribute('data-theme', 'dark');
                 localStorage.setItem('theme', 'dark');
-                document.getElementById('themeToggleBtn').innerHTML = '☀️ Mode Terang';
+                document.getElementById('themeToggleBtn').innerHTML = 'Mode Terang';
             }
         }
 

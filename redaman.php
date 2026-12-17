@@ -213,7 +213,7 @@ if (isset($_POST['hitung_redaman'])) {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                 Kembali ke Peta Utama
             </a>
-            <button class="theme-toggle-btn" onclick="toggleTheme()" id="themeToggleBtn">🌙 Mode Gelap</button>
+            <button class="theme-toggle-btn" onclick="toggleTheme()" id="themeToggleBtn">Mode Gelap</button>
         </div>
 
         <div class="card">
@@ -260,7 +260,7 @@ if (isset($_POST['hitung_redaman'])) {
         const currentTheme = localStorage.getItem('theme') || 'light';
         if (currentTheme === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
-            document.getElementById('themeToggleBtn').innerHTML = '☀️ Mode Terang';
+            document.getElementById('themeToggleBtn').innerHTML = 'Mode Terang';
         }
 
         function toggleTheme() {
@@ -268,11 +268,11 @@ if (isset($_POST['hitung_redaman'])) {
             if (theme === 'dark') {
                 document.documentElement.setAttribute('data-theme', 'light');
                 localStorage.setItem('theme', 'light');
-                document.getElementById('themeToggleBtn').innerHTML = '🌙 Mode Gelap';
+                document.getElementById('themeToggleBtn').innerHTML = 'Mode Gelap';
             } else {
                 document.documentElement.setAttribute('data-theme', 'dark');
                 localStorage.setItem('theme', 'dark');
-                document.getElementById('themeToggleBtn').innerHTML = '☀️ Mode Terang';
+                document.getElementById('themeToggleBtn').innerHTML = 'Mode Terang';
             }
         }
     </script>

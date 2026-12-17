@@ -37,44 +37,127 @@ if (isset($_POST['tambah_manual'])) {
     }
 }
 
-// 2. Logika Import File CSV Massal
+// 2. Logika Import File CSV (MENGGANTI seluruh data lama)
+// Seluruh file diperiksa dulu. Data lama baru dihapus jika semua baris valid.
+function bacaCsv($file, &$errors) {
+    $handle = fopen($file, "r");
+    if (!$handle) {
+        $errors[] = "File CSV tidak bisa dibaca.";
+        return [];
+    }
+
+    // Excel dengan pengaturan Indonesia biasanya memakai pemisah titik koma
+    $header = (string) fgets($handle);
+    $pemisah = substr_count($header, ';') > substr_count($header, ',') ? ';' : ',';
+
+    $rows = [];
+    $baris = 1;
+    while (($data = fgetcsv($handle, 0, $pemisah, '"', "\\")) !== false) {
+        $baris++;
+        $data = array_map(function ($v) { return trim((string) $v); }, $data);
+        if (implode('', $data) === '') continue; // lewati baris kosong
+
+        if (count($data) < 7) {
+            $errors[] = "Baris $baris: jumlah kolom kurang dari 7.";
+            continue;
+        }
+
+        list($nama, $jenis, $ip, $kapasitas, $parent, $lat, $lng) = $data;
+        $lat = str_replace(',', '.', $lat);
+        $lng = str_replace(',', '.', $lng);
+
+        if ($nama === '' || $jenis === '') $errors[] = "Baris $baris: nama dan jenis wajib diisi.";
+        if (!is_numeric($lat) || !is_numeric($lng)) $errors[] = "Baris $baris: latitude/longitude harus angka.";
+        if ($parent === '-' || $parent === '0') $parent = '';
+        if ($parent !== '' && !ctype_digit($parent)) $errors[] = "Baris $baris: parent_id harus angka.";
+
+        $rows[] = [
+            'baris'     => $baris,
+            'nama'      => $nama,
+            'jenis'     => $jenis,
+            'ip'        => ($ip === '' || $ip === '-') ? null : $ip,
+            'kapasitas' => ($kapasitas === '' || $kapasitas === '-') ? null : $kapasitas,
+            'parent'    => $parent === '' ? null : (int) $parent,
+            'lat'       => $lat,
+            'lng'       => $lng,
+        ];
+    }
+    fclose($handle);
+
+    if (!$rows && !$errors) $errors[] = "File CSV tidak berisi data.";
+
+    // parent_id = nomor urut baris data di CSV (baris data pertama = 1)
+    $total = count($rows);
+    foreach ($rows as $i => $r) {
+        $p = $r['parent'];
+        $langkah = 0;
+        while ($p !== null && $p >= 1 && $p <= $total && $langkah <= $total) {
+            $p = $rows[$p - 1]['parent'];
+            $langkah++;
+        }
+        if ($p !== null && ($p < 1 || $p > $total)) {
+            if ($langkah === 0) $errors[] = "Baris {$r['baris']}: parent_id $p tidak ada (data hanya 1 sampai $total).";
+        } elseif ($langkah > $total) {
+            $errors[] = "Baris {$r['baris']}: parent_id berputar (induk saling menunjuk).";
+        }
+    }
+
+    return $rows;
+}
+
+function gantiDataPerangkat($koneksi, $rows) {
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+    mysqli_begin_transaction($koneksi);
+    try {
+        // Catat pemilik log gangguan berdasarkan nama, karena ID akan berubah
+        $logs = [];
+        $res = mysqli_query($koneksi, "SELECT l.id, p.nama_perangkat FROM log_gangguan l JOIN perangkat p ON p.id = l.perangkat_id");
+        while ($l = mysqli_fetch_assoc($res)) $logs[] = $l;
+
+        mysqli_query($koneksi, "DELETE FROM perangkat");
+
+        $stmt = mysqli_prepare($koneksi, "INSERT INTO perangkat (id, nama_perangkat, jenis, ip_address, kapasitas_port, parent_id, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $idBaru = [];
+        foreach ($rows as $i => $r) {
+            $id = $i + 1;
+            mysqli_stmt_bind_param($stmt, "issssiss", $id, $r['nama'], $r['jenis'], $r['ip'], $r['kapasitas'], $r['parent'], $r['lat'], $r['lng']);
+            mysqli_stmt_execute($stmt);
+            $idBaru[mb_strtolower($r['nama'])] = $id;
+        }
+
+        // Pindahkan log ke ID baru. Perangkat yang sudah tidak ada: ID 0 (log tetap tersimpan)
+        $stmtLog = mysqli_prepare($koneksi, "UPDATE log_gangguan SET perangkat_id = ? WHERE id = ?");
+        foreach ($logs as $l) {
+            $id = $idBaru[mb_strtolower(trim($l['nama_perangkat']))] ?? 0;
+            mysqli_stmt_bind_param($stmtLog, "ii", $id, $l['id']);
+            mysqli_stmt_execute($stmtLog);
+        }
+
+        mysqli_commit($koneksi);
+    } catch (Throwable $e) {
+        mysqli_rollback($koneksi);
+        throw $e;
+    }
+}
+
 if (isset($_POST['import_csv'])) {
     if (isset($_FILES['file_csv']['name']) && $_FILES['file_csv']['error'] === 0) {
-        $file_tmp = $_FILES['file_csv']['tmp_name'];
-        $handle = fopen($file_tmp, "r");
-        
-        // Lewati baris pertama (header)
-        fgetcsv($handle, 1000, ",");
+        $errors = [];
+        $rows = bacaCsv($_FILES['file_csv']['tmp_name'], $errors);
 
-        $sukses = 0;
-        $gagal = 0;
-        while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
-            if (count($data) < 7) continue;
-
-            $nama           = mysqli_real_escape_string($koneksi, $data[0]);
-            $jenis          = mysqli_real_escape_string($koneksi, $data[1]);
-            
-            $ip_raw         = trim($data[2]);
-            $ip_address     = !empty($ip_raw) ? "'" . mysqli_real_escape_string($koneksi, $ip_raw) . "'" : "NULL";
-            
-            $kap_raw        = trim($data[3]);
-            $kapasitas_port = !empty($kap_raw) ? "'" . mysqli_real_escape_string($koneksi, $kap_raw) . "'" : "NULL";
-            
-            $parent_id      = !empty($data[4]) ? intval($data[4]) : "NULL";
-            $latitude       = mysqli_real_escape_string($koneksi, $data[5]);
-            $longitude      = mysqli_real_escape_string($koneksi, $data[6]);
-
-            $q_import = "INSERT INTO perangkat (nama_perangkat, jenis, ip_address, kapasitas_port, parent_id, latitude, longitude) 
-                         VALUES ('$nama', '$jenis', $ip_address, $kapasitas_port, $parent_id, '$latitude', '$longitude')";
-            
-            if (mysqli_query($koneksi, $q_import)) {
-                $sukses++;
-            } else {
-                $gagal++;
+        if (!$errors) {
+            try {
+                gantiDataPerangkat($koneksi, $rows);
+                $pesan = "<div class='alert alert-success'>Data lama sudah diganti. " . count($rows) . " perangkat diimport dari CSV.</div>";
+            } catch (Throwable $e) {
+                $errors[] = $e->getMessage();
             }
         }
-        fclose($handle);
-        $pesan = "<div class='alert alert-success'>Berhasil mengimport $sukses data perangkat dari CSV! " . ($gagal > 0 ? "(Gagal: $gagal)" : "") . "</div>";
+
+        if ($errors) {
+            $daftar = implode('<br>', array_map('htmlspecialchars', array_slice($errors, 0, 10)));
+            $pesan = "<div class='alert alert-danger'>Import dibatalkan, data lama tidak berubah.<br>$daftar</div>";
+        }
     } else {
         $pesan = "<div class='alert alert-danger'>Gagal mengupload file CSV.</div>";
     }
@@ -288,7 +371,7 @@ if (isset($_POST['import_csv'])) {
                 </svg>
                 Kembali ke Peta Utama
             </a>
-            <button class="theme-toggle-btn" onclick="toggleTheme()" id="themeToggleBtn">🌙 Mode Gelap</button>
+            <button class="theme-toggle-btn" onclick="toggleTheme()" id="themeToggleBtn">Mode Gelap</button>
         </div>
 
         <!-- FORM 1: TAMBAH SATUAN MANUAL -->
@@ -340,7 +423,8 @@ if (isset($_POST['import_csv'])) {
         <div class="card">
             <h3>Import Data Massal (File CSV)</h3>
             <p class="desc">Jika Anda memiliki data dari Excel, simpan atau <i>export</i> terlebih dahulu ke format <b>CSV (Comma Delimited)</b> lalu upload di sini.</p>
-            <form action="" method="POST" enctype="multipart/form-data">
+            <p class="desc"><b>Perhatian:</b> import akan <b>mengganti seluruh data perangkat lama</b>. Urutan kolom: nama, jenis, ip, kapasitas, parent_id, latitude, longitude. parent_id adalah nomor urut baris data induk (baris pertama di bawah judul = 1).</p>
+            <form action="" method="POST" enctype="multipart/form-data" onsubmit="return confirm('Semua data perangkat lama akan DIHAPUS dan diganti isi file CSV ini. Lanjutkan?')">
                 <label>Pilih File CSV:</label>
                 <input type="file" name="file_csv" accept=".csv" required>
                 <button type="submit" name="import_csv" class="btn-submit btn-import">Upload & Import Data</button>
@@ -352,7 +436,7 @@ if (isset($_POST['import_csv'])) {
         const currentTheme = localStorage.getItem('theme') || 'light';
         if (currentTheme === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
-            document.getElementById('themeToggleBtn').innerHTML = '☀️ Mode Terang';
+            document.getElementById('themeToggleBtn').innerHTML = 'Mode Terang';
         }
 
         function toggleTheme() {
@@ -360,11 +444,11 @@ if (isset($_POST['import_csv'])) {
             if (theme === 'dark') {
                 document.documentElement.setAttribute('data-theme', 'light');
                 localStorage.setItem('theme', 'light');
-                document.getElementById('themeToggleBtn').innerHTML = '🌙 Mode Gelap';
+                document.getElementById('themeToggleBtn').innerHTML = 'Mode Gelap';
             } else {
                 document.documentElement.setAttribute('data-theme', 'dark');
                 localStorage.setItem('theme', 'dark');
-                document.getElementById('themeToggleBtn').innerHTML = '☀️ Mode Terang';
+                document.getElementById('themeToggleBtn').innerHTML = 'Mode Terang';
             }
         }
     </script>

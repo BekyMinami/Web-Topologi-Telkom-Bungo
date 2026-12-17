@@ -50,8 +50,8 @@ if (isset($_POST['login'])) {
         </form>
         <div class="info">
             <b>Demo Akun:</b><br>
-            - Admin: <code>admin_telkom</code> / <code>123456</code><br>
-            - User: <code>teknisi_lapangan</code> / <code>123456</code>
+            - Admin: <code>admin_telkom</code> <br>
+            - User: <code>teknisi_lapangan</code> 
         </div>
     </div>
 </body>
